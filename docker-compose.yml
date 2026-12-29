@@ -110,7 +110,7 @@ services:
 
   notification-service:
     <<: *service
-    build: { context: Backend, args: { SERVICE: notification-service } }
+    build: Backend/notification-service
     environment:
       <<: *env
       MONGODB_URI: mongodb://mongodb:27017/notification_db

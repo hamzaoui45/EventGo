@@ -1,4 +1,4 @@
-# Le même fichier construit les neuf services : docker build --build-arg SERVICE=event-service Backend
+# Le même fichier construit tous les services sauf notification-service, qui a le sien : docker build --build-arg SERVICE=event-service Backend
 FROM maven:3.9-eclipse-temurin-17 AS build
 ARG SERVICE
 WORKDIR /src
