@@ -1,12 +1,27 @@
 spring:
   application:
     name: notification-service
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration
-      - org.springframework.boot.autoconfigure.mongo.MongoDataAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.mongo.MongoRepositoriesAutoConfiguration
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/notification_db}
+  data:
+    mongodb:
+      auto-index-creation: true   # crée l'index unique qui bloque les doublons
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 server:
   port: 8086
@@ -16,6 +31,15 @@ management:
     web:
       exposure:
         include: health,info
+  health:
+    mail:
+      enabled: false   # un serveur mail arrêté ne rend pas le service indisponible
 
-# Cible Validation: MongoDB dédié
-# spring.data.mongodb.uri=mongodb://localhost:27017/notification_db
+eventgo:
+  notification:
+    from: EventGo <no-reply@eventgo.tn>
+    topics: payment-events,reservation-events,customer-events,organizer-events
+    poll-interval: 2s      # fréquence du worker
+    max-attempts: 5        # ensuite : FAILED, retry manuel
+    first-retry-delay: 10s # puis 20s, 40s, 80s
+    lease: 1m              # un envoi interrompu est repris après ce délai

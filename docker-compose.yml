@@ -1,0 +1,17 @@
+# Infrastructure locale : Kafka, MongoDB et une fausse boîte mail
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    ports: ["9092:9092"]
+
+  mongodb:
+    image: mongo:8.0
+    ports: ["27017:27017"]
+    volumes: ["mongo_data:/data/db"]
+
+  mailpit:   # fausse boîte mail : http://localhost:8025
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]
+
+volumes:
+  mongo_data:
