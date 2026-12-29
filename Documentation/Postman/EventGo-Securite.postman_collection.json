@@ -1,0 +1,1006 @@
+{
+  "info": {
+    "name": "EventGo - Sécurité Keycloak",
+    "description": "Vérifie qui a le droit de faire quoi. EventGo doit tourner (docker compose up -d --build). Lancer toute la collection dans l'ordre avec Run.\n\nMots de passe de développement uniquement.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0 - Préparation",
+      "description": "À lancer une fois. Crée dans Keycloak le client eventgo-postman, qui permet de demander un token avec un nom et un mot de passe. Le site, lui, utilise eventgo-web (redirection et PKCE).",
+      "item": [
+        {
+          "name": "Token de l'administrateur Keycloak",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/master/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "admin-cli",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "admin",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "admin",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : administrateur connecté\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"token_keycloak\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer le client eventgo-postman",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{keycloak}}/admin/realms/eventgo/clients",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_keycloak}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"eventgo-postman\",\n  \"name\": \"Tests Postman (développement)\",\n  \"publicClient\": true,\n  \"standardFlowEnabled\": false,\n  \"directAccessGrantsEnabled\": true,\n  \"protocolMappers\": [\n    {\n      \"name\": \"roles\",\n      \"protocol\": \"openid-connect\",\n      \"protocolMapper\": \"oidc-usermodel-realm-role-mapper\",\n      \"config\": {\n        \"claim.name\": \"roles\",\n        \"jsonType.label\": \"String\",\n        \"multivalued\": \"true\",\n        \"access.token.claim\": \"true\",\n        \"id.token.claim\": \"true\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 créé, ou 409 s'il existe déjà\", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 - Connexion",
+      "description": "Demande les tokens à Keycloak et les garde dans les variables de la collection. Un token dure 5 minutes : relancer ce dossier s'il a expiré.",
+      "item": [
+        {
+          "name": "Mauvais mot de passe",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/eventgo/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "eventgo-postman",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "lina",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "faux",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 : Keycloak refuse\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Aucun token reçu\", () => pm.expect(pm.response.json()).to.not.have.property(\"access_token\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token de lina (cliente)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/eventgo/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "eventgo-postman",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "lina",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "lina",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : lina connectée\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"token_lina\", pm.response.json().access_token);",
+                  "const claims = JSON.parse(require(\"atob\")(pm.response.json().access_token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\")));",
+                  "pm.test(\"Le token ne contient pas le rôle ADMIN\", () => pm.expect(claims.roles || []).to.not.include(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token de sami (organisateur)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/eventgo/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "eventgo-postman",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "sami",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "sami",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : sami connecté\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"token_sami\", pm.response.json().access_token);",
+                  "const claims = JSON.parse(require(\"atob\")(pm.response.json().access_token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\")));",
+                  "pm.test(\"Le token ne contient pas le rôle ADMIN\", () => pm.expect(claims.roles || []).to.not.include(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token de admin (rôle ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/eventgo/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "eventgo-postman",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "admin",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "admin",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : admin connecté\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"token_admin\", pm.response.json().access_token);",
+                  "const claims = JSON.parse(require(\"atob\")(pm.response.json().access_token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\")));",
+                  "pm.test(\"Le token contient le rôle ADMIN\", () => pm.expect(claims.roles).to.include(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token de ticket-service (rôle SERVICE)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/eventgo/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "ticket-service",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "ticket-service-dev",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Un microservice se connecte avec son propre secret, sans utilisateur."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : microservice connecté\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"token_service\", pm.response.json().access_token);",
+                  "const claims = JSON.parse(require(\"atob\")(pm.response.json().access_token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\")));",
+                  "pm.test(\"Le token contient le rôle SERVICE\", () => pm.expect(claims.roles).to.include(\"SERVICE\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 - Sans token",
+      "description": "Seul le catalogue est public.",
+      "item": [
+        {
+          "name": "Catalogue public",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/events",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : ouvert à tous\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notifications sans token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/notifications",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 : token exigé\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clients sans token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/customers",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 : token exigé\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notifications avec un faux token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "faux.token.invalide",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 : token refusé\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notifications avec un token modifié",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_modifie}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Le token de lina, avec le rôle ADMIN ajouté à la main : la signature ne correspond plus."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const [entete, contenu, signature] = pm.collectionVariables.get(\"token_lina\").split(\".\");",
+                  "const claims = JSON.parse(require(\"atob\")(contenu.replace(/-/g, \"+\").replace(/_/g, \"/\")));",
+                  "claims.roles = [\"ADMIN\"];",
+                  "const faux = require(\"btoa\")(JSON.stringify(claims)).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "pm.collectionVariables.set(\"token_modifie\", [entete, faux, signature].join(\".\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 : signature refusée\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 - Cliente (lina)",
+      "description": "Connectée, mais sans rôle : elle voit son compte et rien d'autre.",
+      "item": [
+        {
+          "name": "Ouvrir le compte de sami",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/api/customers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_sami}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Donne l'identifiant de sami pour le dernier test du dossier."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : compte de sami\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"id_sami\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ouvrir son compte",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/api/customers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_lina}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : compte de lina\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"id_lina\", pm.response.json().id);",
+                  "pm.test(\"L'email vient du token\", () => pm.expect(pm.response.json().email).to.eql(\"lina@example.com\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire son compte",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/customers/{{id_lina}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_lina}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : son propre compte\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire les notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_lina}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 : réservé à ADMIN\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire tous les clients",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/customers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_lina}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 : réservé à ADMIN\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bloquer un client",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{gateway}}/api/customers/{{id_sami}}/block",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_lina}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 : réservé à ADMIN\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire le compte de sami",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/customers/{{id_sami}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_lina}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "404 et non 403 : la réponse ne dit pas si le compte existe."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404 : compte d'un autre, caché\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 - Administrateur",
+      "description": "Le rôle ADMIN ouvre le suivi des emails et la liste des clients.",
+      "item": [
+        {
+          "name": "Lire tous les clients",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/customers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : liste des clients\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire le compte de sami",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/customers/{{id_sami}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : ADMIN voit tous les comptes\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Envoyer un email de test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/notifications/test",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Lina\",\n  \"email\": \"lina@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "L'email arrive dans Mailpit : http://localhost:8025"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 : email mis en file\", () => pm.response.to.have.status(202));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set(\"id_email\", pm.response.json().eventId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire les notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 : suivi des emails\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"L'email de test est dans la liste\", () => pm.expect(pm.response.json().map(n => n.eventId)).to.include(pm.collectionVariables.get(\"id_email\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 - Compte de microservice",
+      "description": "Le rôle SERVICE n'est pas un rôle ADMIN, et la gateway bloque les appels internes venus de l'extérieur.",
+      "item": [
+        {
+          "name": "Lire les notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_service}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 : SERVICE n'est pas ADMIN\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un paiement par la gateway",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/payments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_service}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 : appel interne bloqué\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire les ventes par la gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reservations/stats?eventId=1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_service}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 : appel interne bloqué\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloak",
+      "value": "http://localhost:9080"
+    },
+    {
+      "key": "token_keycloak",
+      "value": ""
+    },
+    {
+      "key": "token_lina",
+      "value": ""
+    },
+    {
+      "key": "token_sami",
+      "value": ""
+    },
+    {
+      "key": "token_admin",
+      "value": ""
+    },
+    {
+      "key": "token_service",
+      "value": ""
+    },
+    {
+      "key": "token_modifie",
+      "value": ""
+    },
+    {
+      "key": "id_lina",
+      "value": ""
+    },
+    {
+      "key": "id_sami",
+      "value": ""
+    },
+    {
+      "key": "id_email",
+      "value": ""
+    }
+  ]
+}

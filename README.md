@@ -15,6 +15,7 @@ Projet AWD – plateforme de billetterie d’événements.
 - `Backend/` contient aussi `api-gateway`, `eureka-server` et `config-server`
 - `Frontend/` : le site Angular
 - `Infra/` : comptes Keycloak et bases PostgreSQL
+- `Documentation/Postman/` : tests de sécurité
 - `Documentation/Presentation/` : slides de la validation
 - `Documentation/Diagrams/` : diagramme d’architecture
 
@@ -43,6 +44,11 @@ Montrer l'expiration d'une réservation en une minute au lieu de quinze :
 ```powershell
 $env:PAYMENT_TIMEOUT="1m"; docker compose up -d payment-service
 ```
+
+## Tester la sécurité avec Postman
+EventGo doit tourner. Dans Postman (application de bureau) : **Import**, choisir `Documentation/Postman/EventGo-Securite.postman_collection.json`, puis **Run** sur la collection.
+
+Elle demande les tokens à Keycloak, puis vérifie les réponses : 401 sans token, 403 sans le bon rôle, 200 ou 202 avec le bon rôle. Le premier dossier crée dans Keycloak le client `eventgo-postman`, pour le développement seulement.
 
 ## Travailler sur le code
 Après une modification : `docker compose up -d --build event-service`
