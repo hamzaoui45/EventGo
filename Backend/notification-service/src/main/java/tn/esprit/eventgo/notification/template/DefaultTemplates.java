@@ -43,6 +43,13 @@ public class DefaultTemplates implements ApplicationRunner {
                     Aucun billet n'a été émis. Vous pouvez refaire une réservation.
                     L'équipe EventGo
                     """),
+            new Template("PaymentExpired", "Votre réservation a expiré", """
+                    Bonjour {{name}},
+
+                    Le paiement de {{amount}} {{currency}} n'a pas été fait à temps.
+                    Vos places ont été remises en vente et rien n'a été débité.
+                    L'équipe EventGo
+                    """),
             new Template("WelcomeCustomer", "Bienvenue sur EventGo", """
                     Bonjour {{name}},
 

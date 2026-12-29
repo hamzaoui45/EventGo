@@ -1,13 +1,14 @@
 spring:
   application:
     name: notification-service
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}   # réglages communs : Backend/config-server
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27017/notification_db}
   data:
     mongodb:
       auto-index-creation: true   # crée l'index unique qui bloque les doublons
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       group-id: notification-service
       auto-offset-reset: earliest
@@ -27,10 +28,6 @@ server:
   port: 8086
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
   health:
     mail:
       enabled: false   # un serveur mail arrêté ne rend pas le service indisponible

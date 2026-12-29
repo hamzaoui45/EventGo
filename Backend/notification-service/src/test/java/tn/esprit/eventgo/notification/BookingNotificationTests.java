@@ -2,6 +2,7 @@ package tn.esprit.eventgo.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,9 +27,11 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
@@ -109,11 +112,11 @@ class BookingNotificationTests {
         assertThat(failed.getLastError()).isNotBlank();
 
         MAIL.start();
-        mvc.perform(post("/api/notifications/{id}/retry", failed.getId())).andExpect(status().isAccepted());
+        mvc.perform(post("/api/notifications/{id}/retry", failed.getId()).with(admin())).andExpect(status().isAccepted());
 
         waitForMails(1);
         waitForStatus(DeliveryStatus.SENT);
-        mvc.perform(post("/api/notifications/{id}/retry", failed.getId())).andExpect(status().isConflict());
+        mvc.perform(post("/api/notifications/{id}/retry", failed.getId()).with(admin())).andExpect(status().isConflict());
     }
 
     @Test
@@ -139,16 +142,26 @@ class BookingNotificationTests {
 
     @Test
     void testEndpointValidatesAndSends() throws Exception {
-        mvc.perform(post("/api/notifications/test").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/notifications/test").with(admin()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Hamza\",\"email\":\"pas-un-email\"}")).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/notifications/test").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/notifications/test").with(admin()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Hamza\",\"email\":\"hamza@example.com\"}")).andExpect(status().isAccepted());
 
         waitForMails(1);
         waitForStatus(DeliveryStatus.SENT);
-        mvc.perform(get("/api/notifications").param("status", "SENT"))
+        mvc.perform(get("/api/notifications").with(admin()).param("status", "SENT"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-        mvc.perform(get("/api/notifications/inconnu")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/notifications/inconnu").with(admin())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onlyAdminsSeeNotifications() throws Exception {
+        mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/notifications").with(jwt())).andExpect(status().isForbidden());
+    }
+
+    private static RequestPostProcessor admin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
     private static String reservationConfirmed(String eventId) {
