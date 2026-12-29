@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: organizer-service
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}   # réglages communs : Backend/config-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/organizer_db}
+    username: ${DB_USER:organizer_user}
+    password: ${DB_PASSWORD:organizer_dev}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  security:
+    oauth2:
+      client:
+        registration:
+          eventgo:   # compte technique, pour les appels sans utilisateur
+            client-id: organizer-service
+            client-secret: ${CLIENT_SECRET:organizer-service-dev}
+            authorization-grant-type: client_credentials
+        provider:
+          eventgo:
+            token-uri: ${eventgo.keycloak-url}/protocol/openid-connect/token
+
+server:
+  port: 8083

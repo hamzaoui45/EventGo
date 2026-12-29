@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: payment-service
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}   # réglages communs : Backend/config-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/payment_db}
+    username: ${DB_USER:payment_user}
+    password: ${DB_PASSWORD:payment_dev}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: 8084
+
+eventgo:
+  payment-timeout: ${PAYMENT_TIMEOUT:15m}   # ensuite la réservation est annulée et ses places libérées
+  expiry-check-interval: 15s

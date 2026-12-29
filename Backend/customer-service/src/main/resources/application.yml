@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: customer-service
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}   # réglages communs : Backend/config-server
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/customer_db}
+
+server:
+  port: 8085

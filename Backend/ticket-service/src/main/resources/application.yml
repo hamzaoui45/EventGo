@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: ticket-service
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}   # réglages communs : Backend/config-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/ticket_db}
+    username: ${DB_USER:ticket_user}
+    password: ${DB_PASSWORD:ticket_dev}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  kafka:
+    consumer:
+      group-id: ticket-service
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
+  security:
+    oauth2:
+      client:
+        registration:
+          eventgo:   # compte technique, pour les appels sans utilisateur
+            client-id: ticket-service
+            client-secret: ${CLIENT_SECRET:ticket-service-dev}
+            authorization-grant-type: client_credentials
+        provider:
+          eventgo:
+            token-uri: ${eventgo.keycloak-url}/protocol/openid-connect/token
+
+server:
+  port: 8082
+
+eventgo:
+  ticket-secret: ${TICKET_SECRET:dev-seulement-a-changer}   # signe les codes des billets
+  payment-retry-interval: 10s   # relance les réservations créées pendant une panne de payment-service

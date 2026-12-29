@@ -1,0 +1,169 @@
+# Tout EventGo : docker compose up -d --build
+# Mots de passe et comptes de développement uniquement.
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    config-server: { condition: service_healthy }
+    eureka-server: { condition: service_healthy }
+    postgres: { condition: service_healthy }
+    mongodb: { condition: service_started }
+    kafka: { condition: service_started }
+
+x-env: &env
+  CONFIG_IMPORT: configserver:http://config-server:8888
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  KEYCLOAK_URL: http://keycloak:8080/realms/eventgo
+  KEYCLOAK_PUBLIC_URL: http://localhost:9080/realms/eventgo
+  EVENTGO_DEMO_DATA: "true"   # au premier démarrage : l'organisateur Sami et huit événements
+
+services:
+  # ---------- Site ----------
+  frontend:
+    build: Frontend
+    restart: unless-stopped
+    ports: ["4200:80"]
+    depends_on: [api-gateway, keycloak]
+
+  # ---------- Socle ----------
+  api-gateway:
+    <<: *service
+    build: { context: Backend, args: { SERVICE: api-gateway } }
+    environment: *env
+    ports: ["8080:8080"]
+
+  eureka-server:
+    build: { context: Backend, args: { SERVICE: eureka-server } }
+    restart: unless-stopped
+    ports: ["8761:8761"]
+    healthcheck: &health
+      test: wget -qO- http://localhost:8761/actuator/health
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  config-server:
+    build: { context: Backend, args: { SERVICE: config-server } }
+    restart: unless-stopped
+    ports: ["8888:8888"]
+    healthcheck:
+      <<: *health
+      test: wget -qO- http://localhost:8888/actuator/health
+
+  keycloak:   # http://localhost:9080 (admin / admin)
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --import-realm
+    restart: unless-stopped
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
+      KC_DB_USERNAME: keycloak_user
+      KC_DB_PASSWORD: keycloak_dev
+      KC_HOSTNAME: http://localhost:9080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports: ["9080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes:
+      - ./Infra/keycloak/eventgo-realm.json:/opt/keycloak/data/import/eventgo-realm.json:ro
+      - ./Infra/keycloak/theme/eventgo:/opt/keycloak/themes/eventgo:ro
+
+  # ---------- Microservices ----------
+  event-service:
+    <<: *service
+    build: { context: Backend, args: { SERVICE: event-service } }
+    environment:
+      <<: *env
+      DB_URL: jdbc:postgresql://postgres:5432/event_db
+
+  ticket-service:
+    <<: *service
+    build: { context: Backend, args: { SERVICE: ticket-service } }
+    environment:
+      <<: *env
+      DB_URL: jdbc:postgresql://postgres:5432/ticket_db
+
+  organizer-service:
+    <<: *service
+    build: { context: Backend, args: { SERVICE: organizer-service } }
+    environment:
+      <<: *env
+      DB_URL: jdbc:postgresql://postgres:5432/organizer_db
+
+  payment-service:
+    <<: *service
+    build: { context: Backend, args: { SERVICE: payment-service } }
+    environment:
+      <<: *env
+      DB_URL: jdbc:postgresql://postgres:5432/payment_db
+      PAYMENT_TIMEOUT: ${PAYMENT_TIMEOUT:-15m}   # PAYMENT_TIMEOUT=1m pour montrer l'expiration
+
+  customer-service:
+    <<: *service
+    build: { context: Backend, args: { SERVICE: customer-service } }
+    environment:
+      <<: *env
+      MONGODB_URI: mongodb://mongodb:27017/customer_db
+
+  notification-service:
+    <<: *service
+    build: { context: Backend, args: { SERVICE: notification-service } }
+    environment:
+      <<: *env
+      MONGODB_URI: mongodb://mongodb:27017/notification_db
+      MAIL_HOST: mailpit
+
+  # ---------- Données et messages ----------
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["5433:5432"]   # 5433 : ne gêne pas un PostgreSQL déjà installé
+    volumes:
+      - ./Infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -h localhost -U keycloak_user -d keycloak_db
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    ports: ["27017:27017"]
+    volumes: ["mongo_data:/data/db"]
+
+  kafka:   # kafka:29092 entre conteneurs, localhost:9092 depuis l'ordinateur
+    image: apache/kafka:4.1.1
+    restart: unless-stopped
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka_data:/var/lib/kafka/data"]
+
+  mailpit:   # fausse boîte mail : http://localhost:8025
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports: ["1025:1025", "8025:8025"]
+
+volumes:
+  postgres_data:
+  mongo_data:
+  kafka_data:

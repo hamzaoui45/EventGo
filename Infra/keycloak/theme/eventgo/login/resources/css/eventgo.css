@@ -1,0 +1,10 @@
+/* Mêmes couleurs que le site (Frontend/src/styles.css) */
+:root, .pf-v5-c-login { --pf-v5-global--primary-color--100: #2546d8; --pf-v5-global--primary-color--200: #1a34ab; --pf-v5-global--link--Color: #2546d8; }
+body, .login-pf body { background: #2546d8; }
+.login-pf body::before {
+  content: ''; position: fixed; inset: auto 0 0; height: 40vh; z-index: -1;
+  background: radial-gradient(circle at 0 100%, #0000 45%, #ffb81c 45.5% 70%, #0000 70.5%) 0 100% / 20vh 20vh;
+}
+#kc-header-wrapper { color: #fff; font-weight: 900; font-size: 2.2rem; text-transform: none; letter-spacing: 0; }
+.pf-v5-c-login__main { border-radius: 3px; border-top: 0; }
+.pf-v5-c-button.pf-m-primary { border-radius: 3px; font-weight: 700; }

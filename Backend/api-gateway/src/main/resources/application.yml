@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}   # réglages communs : Backend/config-server
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: event-service
+              uri: lb://event-service
+              predicates:
+                - Path=/api/events/**
+            - id: ticket-service
+              uri: lb://ticket-service
+              predicates:
+                - Path=/api/reservations/**,/api/tickets/**
+            - id: organizer-service
+              uri: lb://organizer-service
+              predicates:
+                - Path=/api/organizers/**
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/payments/**
+            - id: customer-service
+              uri: lb://customer-service
+              predicates:
+                - Path=/api/customers/**
+            - id: notification-service
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications/**
+
+server:
+  port: 8080
