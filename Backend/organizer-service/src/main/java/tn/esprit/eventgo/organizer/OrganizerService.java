@@ -18,7 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class OrganizerService {
 
-    static final String TOPIC = "organizer-events";
+    static final String ROUTING_KEY = "organizer-events";
 
     public record EventSales(Long eventId, String title, int capacity, long seatsSold, BigDecimal revenue) {
     }
@@ -62,7 +62,7 @@ public class OrganizerService {
         o.setStatus(OrganizerStatus.APPROVED);
         if (first) {
             String key = "organizer-" + o.getId();
-            publisher.publish(TOPIC, new DomainEvent("OrganizerApproved-" + o.getUserId(), "OrganizerApproved", Instant.now(),
+            publisher.publish(ROUTING_KEY, new DomainEvent("OrganizerApproved-" + o.getUserId(), "OrganizerApproved", Instant.now(),
                     key, new DomainEvent.Recipient(o.getUserId(), o.getDisplayName(), o.getEmail()),
                     Map.of("organizerId", o.getId())));
         }

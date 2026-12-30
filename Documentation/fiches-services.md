@@ -38,7 +38,7 @@ API :
 
 Interactions :
 - Feign vers event + customer + payment
-- publie ReservationConfirmed sur Kafka
+- publie ReservationConfirmed sur RabbitMQ
 - si event/customer down → refus réservation
 - si payment down → reste PENDING
 
@@ -84,7 +84,7 @@ API :
 Interactions :
 - appelé par ticket-service (Feign)
 - confirme le résultat au ticket-service
-- publie PaymentSucceeded / PaymentFailed sur Kafka
+- publie PaymentSucceeded / PaymentFailed sur RabbitMQ
 - si ticket down après succès → retry plus tard
 
 Port local : 8084
@@ -115,12 +115,12 @@ Port local : 8085
 
 ## Hamza – notification-service (MS5)
 Responsabilité : envoyer les notifications sans bloquer le parcours.  
-Techno avancée : Kafka + worker d’envoi mail.
+Techno avancée : RabbitMQ + worker d’envoi mail.
 
 Base : MongoDB (désactivé au démarrage local pour l’instant).  
 Entités : Notification, Template, DeliveryStatus.
 
-Consomme Kafka :
+Consomme RabbitMQ :
 - PaymentSucceeded / PaymentFailed
 - ReservationConfirmed
 - éventuellement WelcomeCustomer / OrganizerApproved

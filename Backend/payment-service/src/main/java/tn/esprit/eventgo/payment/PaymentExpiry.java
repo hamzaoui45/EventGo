@@ -22,7 +22,7 @@ public class PaymentExpiry {
                 service.expire(id);
                 log.info("Paiement {} expiré", id);
             } catch (EventPublisher.PublishException e) {
-                log.warn("Kafka arrêté, les paiements expirés seront traités plus tard");
+                log.warn("RabbitMQ arrêté, les paiements expirés seront traités plus tard");
                 return;
             }
         }

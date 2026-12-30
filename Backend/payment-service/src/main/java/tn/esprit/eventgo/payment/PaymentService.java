@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PaymentService {
 
-    static final String TOPIC = "payment-events";
+    static final String ROUTING_KEY = "payment-events";
 
     private final PaymentRepository payments;
     private final EventPublisher publisher;
@@ -69,7 +69,7 @@ public class PaymentService {
             case EXPIRED -> "PaymentExpired";
             default -> "PaymentFailed";
         };
-        publisher.publish(TOPIC, new DomainEvent(type + "-" + p.getId(), type, Instant.now(), p.getReservationId(),
+        publisher.publish(ROUTING_KEY, new DomainEvent(type + "-" + p.getId(), type, Instant.now(), p.getReservationId(),
                 new DomainEvent.Recipient(p.getCustomerId(), p.getCustomerName(), p.getCustomerEmail()),
                 Map.of("paymentId", p.getId(),
                         "reservationId", p.getReservationId(),

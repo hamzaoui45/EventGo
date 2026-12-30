@@ -32,7 +32,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
 
-@SpringBootTest(properties = "spring.kafka.admin.auto-create=false")
+@SpringBootTest(properties = "spring.rabbitmq.dynamic=false")
 @AutoConfigureMockMvc
 @Testcontainers
 class CustomerTests {
@@ -52,7 +52,7 @@ class CustomerTests {
     }
 
     @Test
-    void profileIsCreatedOnceAndWelcomedOnceEvenAfterAKafkaOutage() throws Exception {
+    void profileIsCreatedOnceAndWelcomedOnceEvenAfterARabbitMQOutage() throws Exception {
         doThrow(new EventPublisher.PublishException(null)).doNothing().when(publisher).publish(any(), any());
         for (int i = 0; i < 3; i++) {
             mvc.perform(post("/api/customers").with(user("lina"))).andExpect(status().isOk())

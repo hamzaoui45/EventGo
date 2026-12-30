@@ -33,7 +33,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest(properties = "spring.kafka.admin.auto-create=false")
+@SpringBootTest(properties = "spring.rabbitmq.dynamic=false")
 @AutoConfigureMockMvc
 @Testcontainers
 class OrganizerTests {
@@ -68,7 +68,7 @@ class OrganizerTests {
     }
 
     @Test
-    void kafkaDownLeavesTheProfilePending() throws Exception {
+    void rabbitDownLeavesTheProfilePending() throws Exception {
         Long id = createdBy("sami");
         doThrow(new EventPublisher.PublishException(null)).when(publisher).publish(any(), any());
         mvc.perform(patch("/api/organizers/{id}/approve", id).with(admin())).andExpect(status().isServiceUnavailable());

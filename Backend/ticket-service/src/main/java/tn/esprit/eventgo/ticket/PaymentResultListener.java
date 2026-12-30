@@ -6,7 +6,8 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -18,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class PaymentResultListener {
 
-    static final String TOPIC = "reservation-events";
+    static final String ROUTING_KEY = "reservation-events";
     private static final Set<String> HANDLED = Set.of("PaymentSucceeded", "PaymentFailed", "PaymentExpired");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
@@ -29,7 +30,7 @@ public class PaymentResultListener {
     private final EventClient events;
     private final EventPublisher publisher;
 
-    @KafkaListener(topics = "payment-events")
+    @RabbitListener(errorHandler = "retryAfterFailure", queues = "ticket.payment")
     @Transactional
     public void onPayment(String message) {
         DomainEvent event = read(message);
@@ -37,7 +38,7 @@ public class PaymentResultListener {
             return;
         }
         if (event.data() == null || !(event.data().get("reservationId") instanceof String reservationId)) {
-            throw new IllegalArgumentException("reservationId manquant");
+            throw new AmqpRejectAndDontRequeueException("reservationId manquant");
         }
         var found = reservations.findForUpdate(reservationId);
         if (found.isEmpty() || found.get().getStatus() != ReservationStatus.PENDING) {
@@ -54,7 +55,7 @@ public class PaymentResultListener {
     private void confirm(Reservation r, String correlationId) {
         r.confirm();
         Ticket ticket = tickets.save(new Ticket(r, codes.codeFor(r.getId())));
-        publisher.publish(TOPIC, new DomainEvent("ReservationConfirmed-" + r.getId(), "ReservationConfirmed",
+        publisher.publish(ROUTING_KEY, new DomainEvent("ReservationConfirmed-" + r.getId(), "ReservationConfirmed",
                 Instant.now(), correlationId,
                 new DomainEvent.Recipient(r.getCustomerId(), r.getCustomerName(), r.getCustomerEmail()),
                 Map.of("reservationId", r.getId(),
@@ -81,6 +82,6 @@ public class PaymentResultListener {
         } catch (JacksonException e) {
             log.warn("Message illisible sur payment-events : {}", e.getOriginalMessage());
         }
-        throw new IllegalArgumentException("Événement invalide");
+        throw new AmqpRejectAndDontRequeueException("Événement invalide");
     }
 }

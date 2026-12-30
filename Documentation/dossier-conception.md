@@ -34,7 +34,7 @@ On laisse de côté pour l’instant :
 | organizer-service | Youssef | profils organisateurs |
 | payment-service | Amine | paiements |
 | customer-service | Arij | profils clients |
-| notification-service | Hamza | emails / Kafka (MS5) |
+| notification-service | Hamza | emails / RabbitMQ (MS5) |
 
 Chaque service a sa responsabilité métier. On ne découpe pas “par table”.
 
@@ -62,7 +62,7 @@ Sync (OpenFeign) quand on a besoin d’une réponse tout de suite :
 - organizer ↔ event
 - customer → ticket (historique)
 
-Async (Kafka) pour ne pas bloquer le parcours :
+Async (RabbitMQ) pour ne pas bloquer le parcours :
 - après paiement / confirmation → notification-service envoie l’email
 
 Si un service est down :
@@ -72,7 +72,7 @@ Si un service est down :
 
 ## 7. Architecture technique
 Stack :
-Frontend Angular, API Gateway, Eureka, Config Server, Keycloak, 6 MS Spring Boot, Kafka, Docker.
+Frontend Angular, API Gateway, Eureka, Config Server, Keycloak, 6 MS Spring Boot, RabbitMQ, Docker.
 
 Diagramme : `Documentation/Diagrams/architecture-eventgo.png`
 
@@ -82,7 +82,7 @@ Diagramme : `Documentation/Diagrams/architecture-eventgo.png`
 - organizer : POST/GET/PUT `/api/organizers`
 - payment : POST `/api/payments`
 - customer : POST/GET/PUT `/api/customers`
-- notification : consultation / retry + consommation Kafka
+- notification : consultation / retry + consommation RabbitMQ
 
 Détails par service dans les fiches ci-dessous.
 

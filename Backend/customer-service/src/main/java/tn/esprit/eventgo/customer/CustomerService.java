@@ -21,7 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class CustomerService {
 
-    static final String TOPIC = "customer-events";
+    static final String ROUTING_KEY = "customer-events";
 
     private final CustomerRepository customers;
     private final MongoTemplate mongo;
@@ -71,7 +71,7 @@ public class CustomerService {
 
     private void welcome(Customer c) {
         try {
-            publisher.publish(TOPIC, new DomainEvent("WelcomeCustomer-" + c.getId(), "WelcomeCustomer", Instant.now(),
+            publisher.publish(ROUTING_KEY, new DomainEvent("WelcomeCustomer-" + c.getId(), "WelcomeCustomer", Instant.now(),
                     c.getId(), new DomainEvent.Recipient(c.getId(), c.getName(), c.getEmail()), Map.of()));
             change(c.getId(), Update.update("welcomed", true), false);
         } catch (EventPublisher.PublishException e) {

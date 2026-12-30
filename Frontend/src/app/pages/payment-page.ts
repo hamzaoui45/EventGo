@@ -99,7 +99,7 @@ export class PaymentPage implements OnInit {
     }
   }
 
-  /** La confirmation arrive par Kafka : la page suit la réservation jusqu'à son résultat. */
+  /** La confirmation arrive par RabbitMQ : la page suit la réservation jusqu'à son résultat. */
   private async refresh(): Promise<void> {
     if (this.reservation()?.status === 'CANCELLED') {
       return;

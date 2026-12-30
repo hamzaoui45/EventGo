@@ -1,7 +1,8 @@
 package tn.esprit.eventgo.notification.event;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.stereotype.Component;
 import tn.esprit.eventgo.notification.delivery.NotificationService;
 import tools.jackson.core.JacksonException;
@@ -14,9 +15,13 @@ public class EventListener {
     private final JsonMapper json;
     private final NotificationService notifications;
 
-    @KafkaListener(topics = "#{'${eventgo.notification.topics}'.split(',')}")
+    @RabbitListener(errorHandler = "retryAfterFailure", queues = {"notification.payment", "notification.reservation", "notification.customer", "notification.organizer"})
     public void onEvent(String message) {
-        notifications.accept(read(message));
+        try {
+            notifications.accept(read(message));
+        } catch (InvalidEventException e) {
+            throw new AmqpRejectAndDontRequeueException("Notification invalide", e);
+        }
     }
 
     private DomainEvent read(String message) {

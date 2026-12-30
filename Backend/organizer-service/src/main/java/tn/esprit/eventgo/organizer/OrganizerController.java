@@ -81,7 +81,7 @@ public class OrganizerController {
     }
 
     @ExceptionHandler(EventPublisher.PublishException.class)
-    public ProblemDetail kafkaDown() {
+    public ProblemDetail rabbitDown() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Validation non enregistrée, réessayez dans un instant");
     }
 }

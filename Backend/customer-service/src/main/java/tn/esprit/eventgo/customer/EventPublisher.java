@@ -1,37 +1,44 @@
 package tn.esprit.eventgo.customer;
 
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * Publie AVANT la fin de la transaction et attend la réponse de Kafka : si Kafka est arrêté,
- * le changement en base est annulé. Si c'est la base qui échoue juste après, l'opération est
- * rejouée avec le même eventId, et les consommateurs ignorent le doublon.
- */
 @Component
 @RequiredArgsConstructor
 public class EventPublisher {
-
-    private final KafkaTemplate<String, String> kafka;
+    private final RabbitTemplate rabbit;
     private final JsonMapper json;
 
-    public void publish(String topic, DomainEvent event) {
+    // Attendre la confirmation du broker avant de terminer la transaction locale.
+    public void publish(String routingKey, DomainEvent event) {
         try {
-            kafka.send(topic, event.correlationId(), json.writeValueAsString(event)).get();
+            var receipt = new CorrelationData();
+            rabbit.convertAndSend(RabbitConfig.EXCHANGE, routingKey, json.writeValueAsString(event), message -> {
+                message.getMessageProperties().setMessageId(event.eventId());
+                message.getMessageProperties().setCorrelationId(event.correlationId());
+                return message;
+            }, receipt);
+            var confirm = receipt.getFuture().get(8, TimeUnit.SECONDS);
+            if (!confirm.isAck() || receipt.getReturned() != null) {
+                throw new IllegalStateException("Publication refusée ou sans destinataire");
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new PublishException(e);
-        } catch (ExecutionException | RuntimeException e) {
+        } catch (ExecutionException | TimeoutException | RuntimeException e) {
             throw new PublishException(e);
         }
     }
 
     public static class PublishException extends RuntimeException {
         PublishException(Exception cause) {
-            super("Kafka injoignable", cause);
+            super("Échec de publication RabbitMQ", cause);
         }
     }
 }

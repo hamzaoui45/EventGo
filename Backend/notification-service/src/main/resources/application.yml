@@ -8,12 +8,6 @@ spring:
   data:
     mongodb:
       auto-index-creation: true   # crée l'index unique qui bloque les doublons
-  kafka:
-    consumer:
-      group-id: notification-service
-      auto-offset-reset: earliest
-    listener:
-      ack-mode: record
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
@@ -35,7 +29,6 @@ management:
 eventgo:
   notification:
     from: EventGo <no-reply@eventgo.tn>
-    topics: payment-events,reservation-events,customer-events,organizer-events
     poll-interval: 2s      # fréquence du worker
     max-attempts: 5        # ensuite : FAILED, retry manuel
     first-retry-delay: 10s # puis 20s, 40s, 80s

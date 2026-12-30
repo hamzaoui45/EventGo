@@ -11,12 +11,6 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
-  kafka:
-    consumer:
-      group-id: ticket-service
-      auto-offset-reset: earliest
-    listener:
-      ack-mode: record
   security:
     oauth2:
       client:

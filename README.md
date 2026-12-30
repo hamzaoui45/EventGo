@@ -31,6 +31,7 @@ Le premier lancement télécharge tout et prend plusieurs minutes. Ensuite, le s
 | sami | sami | créer et publier un événement, voir les ventes |
 | admin | admin | valider un organisateur, bloquer un client, suivre les emails |
 
+- RabbitMQ : http://localhost:15672 (développement local : `eventgo` / `eventgo_dev`). Exchange direct `eventgo.events`. Les ports AMQP 5672 et web 15672 sont publiés uniquement sur la boucle locale.
 - Emails envoyés : http://localhost:8025
 - Annuaire des services : http://localhost:8761
 - Administration de Keycloak : http://localhost:9080 (admin / admin)
@@ -44,12 +45,16 @@ Montrer l'expiration d'une réservation en une minute au lieu de quinze :
 $env:PAYMENT_TIMEOUT="1m"; docker compose up -d payment-service
 ```
 
+## Messagerie
+
+Les services utilisent Spring AMQP avec RabbitMQ. Les messages de paiement sont distribués à deux files distinctes pour les billets et les notifications. Voir [les routes et contrôles](Documentation/architecture-realisee.md). Pour personnaliser les identifiants au premier lancement, définir RABBITMQ_USER et RABBITMQ_PASSWORD avant la création du volume. Les anciens supports PDF et PNG décrivent l’architecture initiale.
+
 ## Travailler sur le code
 Après une modification : `docker compose up -d --build event-service`
 
 Sans Docker pour les services (Java 17 et Node 22.22 ou plus) :
 ```powershell
-docker compose up -d postgres mongodb kafka keycloak mailpit
+docker compose up -d postgres mongodb rabbitmq keycloak mailpit
 ```
 puis, un terminal par service, dans cet ordre : `config-server`, `eureka-server`, les six services, `api-gateway`
 ```powershell
