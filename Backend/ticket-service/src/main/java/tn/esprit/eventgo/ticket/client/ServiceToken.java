@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.client;
 
 import feign.RequestInterceptor;
 import org.springframework.context.annotation.Bean;

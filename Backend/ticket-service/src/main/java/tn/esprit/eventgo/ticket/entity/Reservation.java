@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import tn.esprit.eventgo.ticket.client.CustomerClient;
+import tn.esprit.eventgo.ticket.client.EventClient;
 
 /** Garde une copie du titre, de la date et du prix : ce que le client a réellement acheté. */
 @Entity
@@ -38,8 +40,8 @@ public class Reservation {
     private String paymentId;
     private Instant createdAt = Instant.now();
 
-    Reservation(String id, int quantity, CustomerClient.CustomerView customer,
-                EventClient.EventView event) {
+    public Reservation(String id, int quantity, CustomerClient.CustomerView customer,
+                       EventClient.EventView event) {
         this.id = id;
         customerId = customer.id();
         customerName = customer.name();
@@ -52,11 +54,11 @@ public class Reservation {
         amount = event.price().multiply(BigDecimal.valueOf(quantity));
     }
 
-    void confirm() {
+    public void confirm() {
         status = ReservationStatus.CONFIRMED;
     }
 
-    void cancel() {
+    public void cancel() {
         status = ReservationStatus.CANCELLED;
     }
 }

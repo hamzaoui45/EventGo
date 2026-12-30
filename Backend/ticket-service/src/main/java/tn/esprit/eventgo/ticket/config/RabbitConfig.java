@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.config;
 
 import java.time.Duration;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -11,6 +11,7 @@ import org.springframework.amqp.rabbit.listener.ConditionalRejectingErrorHandler
 import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tn.esprit.eventgo.ticket.messaging.PaymentResultListener;
 
 /**
  * Un exchange par type d'événements, une file par service qui les lit. RabbitMQ jette un message sans file :
@@ -19,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RabbitConfig {
 
-    static final String PAYMENT_QUEUE = "ticket-service.payment-events";
+    public static final String PAYMENT_QUEUE = "ticket-service.payment-events";
     private static final Duration RETRY_DELAY = Duration.ofSeconds(5);
 
     @Bean

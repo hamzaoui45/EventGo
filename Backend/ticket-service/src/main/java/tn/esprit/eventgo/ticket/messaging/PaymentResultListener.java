@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.messaging;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -10,6 +10,14 @@ import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tn.esprit.eventgo.ticket.client.EventClient;
+import tn.esprit.eventgo.ticket.config.RabbitConfig;
+import tn.esprit.eventgo.ticket.entity.Reservation;
+import tn.esprit.eventgo.ticket.entity.ReservationStatus;
+import tn.esprit.eventgo.ticket.entity.Ticket;
+import tn.esprit.eventgo.ticket.repository.ReservationRepository;
+import tn.esprit.eventgo.ticket.repository.TicketRepository;
+import tn.esprit.eventgo.ticket.service.TicketCodes;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class PaymentResultListener {
 
-    static final String TOPIC = "reservation-events";
+    public static final String TOPIC = "reservation-events";
     private static final Set<String> HANDLED = Set.of("PaymentSucceeded", "PaymentFailed", "PaymentExpired");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 

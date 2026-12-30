@@ -1,6 +1,7 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.service;
 
 import feign.FeignException;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +9,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import tn.esprit.eventgo.ticket.client.CustomerClient;
+import tn.esprit.eventgo.ticket.client.EventClient;
+import tn.esprit.eventgo.ticket.client.PaymentClient;
+import tn.esprit.eventgo.ticket.dto.ReservationRequest;
+import tn.esprit.eventgo.ticket.entity.Reservation;
+import tn.esprit.eventgo.ticket.entity.ReservationStatus;
+import tn.esprit.eventgo.ticket.entity.Ticket;
+import tn.esprit.eventgo.ticket.messaging.DomainEvent;
+import tn.esprit.eventgo.ticket.repository.ReservationRepository;
+import tn.esprit.eventgo.ticket.repository.TicketRepository;
 
 /** Étapes 2 à 4 du parcours : vérifier le client, bloquer les places, créer la réservation, demander le paiement. */
 @Slf4j
@@ -16,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ReservationService {
 
     private final ReservationRepository reservations;
+    private final TicketRepository tickets;
     private final EventClient events;
     private final PaymentClient payments;
     private final CustomerClient customers;
@@ -38,6 +50,25 @@ public class ReservationService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Réservation impossible pour le moment");
         }
         return requestPayment(reservation);
+    }
+
+    /** La réservation d'un autre client est traitée comme inconnue. */
+    public Reservation get(String id, String userId) {
+        return reservations.findById(id).filter(r -> r.getCustomerId().equals(userId))
+                .orElseThrow(ReservationService::notFound);
+    }
+
+    public Ticket ticket(String id, String userId) {
+        get(id, userId);
+        return tickets.findById(id).orElseThrow(ReservationService::notFound);
+    }
+
+    public List<Reservation> history(String customerId) {
+        return reservations.findByCustomerIdOrderByCreatedAtDesc(customerId);
+    }
+
+    public List<ReservationRepository.Sales> sales(List<Long> eventIds) {
+        return reservations.sales(eventIds);
     }
 
     /** payment-service arrêté : la réservation reste PENDING et la demande est relancée ici. */
@@ -81,5 +112,9 @@ public class ReservationService {
         } catch (RuntimeException e) {
             log.error("Places de {} à libérer à la main sur l'événement {}", reservationId, eventId);
         }
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 }

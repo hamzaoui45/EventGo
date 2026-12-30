@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.repository;
 
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
+import tn.esprit.eventgo.ticket.entity.Reservation;
+import tn.esprit.eventgo.ticket.entity.ReservationStatus;
 
 public interface ReservationRepository extends JpaRepository<Reservation, String> {
 
@@ -19,7 +21,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, String
     record Sales(Long eventId, long seatsSold, BigDecimal revenue) {
     }
 
-    @Query("select new tn.esprit.eventgo.ticket.ReservationRepository$Sales(r.eventId, sum(r.quantity), sum(r.amount)) "
+    @Query("select new tn.esprit.eventgo.ticket.repository.ReservationRepository$Sales(r.eventId, sum(r.quantity), sum(r.amount)) "
             + "from Reservation r where r.status = CONFIRMED and r.eventId in :eventIds group by r.eventId")
     List<Sales> sales(List<Long> eventIds);
 

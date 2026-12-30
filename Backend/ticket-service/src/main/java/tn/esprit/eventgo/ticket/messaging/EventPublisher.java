@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.messaging;
 
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
