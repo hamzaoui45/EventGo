@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -25,7 +25,7 @@ public class Ticket {
     private int seats;
     private Instant issuedAt = Instant.now();
 
-    Ticket(Reservation r, String qrCode) {
+    public Ticket(Reservation r, String qrCode) {
         id = r.getId();
         reservationId = r.getId();
         seats = r.getQuantity();

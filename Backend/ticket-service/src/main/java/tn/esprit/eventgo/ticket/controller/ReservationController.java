@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.controller;
 
 import jakarta.validation.Valid;
 import java.security.Principal;
@@ -15,6 +15,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import tn.esprit.eventgo.ticket.dto.ReservationRequest;
+import tn.esprit.eventgo.ticket.entity.Reservation;
+import tn.esprit.eventgo.ticket.entity.Ticket;
+import tn.esprit.eventgo.ticket.repository.ReservationRepository;
+import tn.esprit.eventgo.ticket.service.ReservationService;
 
 @RestController
 @RequestMapping("/api")
@@ -22,8 +27,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class ReservationController {
 
     private final ReservationService service;
-    private final ReservationRepository reservations;
-    private final TicketRepository tickets;
 
     @PostMapping("/reservations")
     @ResponseStatus(HttpStatus.CREATED)
@@ -33,7 +36,7 @@ public class ReservationController {
 
     @GetMapping("/reservations/{id}")
     public Reservation reservation(@PathVariable String id, Principal user) {
-        return owned(id, user);
+        return service.get(id, user.getName());
     }
 
     /** Historique d'un client, pour lui-même ou pour un ADMIN. */
@@ -41,30 +44,20 @@ public class ReservationController {
     public List<Reservation> history(@RequestParam String customerId, Authentication user) {
         boolean admin = user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
         if (!admin && !user.getName().equals(customerId)) {
-            throw notFound();
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return reservations.findByCustomerIdOrderByCreatedAtDesc(customerId);
+        return service.history(customerId);
     }
 
     /** Ventes confirmées, réservé à organizer-service. */
     @GetMapping("/reservations/stats")
     public List<ReservationRepository.Sales> stats(@RequestParam List<Long> eventId) {
-        return reservations.sales(eventId);
+        return service.sales(eventId);
     }
 
     /** Le billet porte le même id que sa réservation. 404 tant qu'elle n'est pas payée. */
     @GetMapping("/tickets/{id}")
     public Ticket ticket(@PathVariable String id, Principal user) {
-        owned(id, user);
-        return tickets.findById(id).orElseThrow(ReservationController::notFound);
-    }
-
-    private Reservation owned(String id, Principal user) {
-        return reservations.findById(id).filter(r -> r.getCustomerId().equals(user.getName()))
-                .orElseThrow(ReservationController::notFound);
-    }
-
-    private static ResponseStatusException notFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return service.ticket(id, user.getName());
     }
 }

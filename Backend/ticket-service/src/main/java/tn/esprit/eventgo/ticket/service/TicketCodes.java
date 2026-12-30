@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

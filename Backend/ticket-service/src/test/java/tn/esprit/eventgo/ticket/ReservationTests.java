@@ -43,6 +43,15 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
+import tn.esprit.eventgo.ticket.client.CustomerClient;
+import tn.esprit.eventgo.ticket.client.EventClient;
+import tn.esprit.eventgo.ticket.client.PaymentClient;
+import tn.esprit.eventgo.ticket.dto.ReservationRequest;
+import tn.esprit.eventgo.ticket.entity.Reservation;
+import tn.esprit.eventgo.ticket.entity.ReservationStatus;
+import tn.esprit.eventgo.ticket.repository.ReservationRepository;
+import tn.esprit.eventgo.ticket.repository.TicketRepository;
+import tn.esprit.eventgo.ticket.service.ReservationService;
 
 /** Vrai RabbitMQ (Docker) ; event-service et payment-service sont remplacés. */
 @SpringBootTest(properties = "eventgo.payment-retry-interval=300ms")

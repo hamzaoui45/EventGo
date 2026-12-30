@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.client;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

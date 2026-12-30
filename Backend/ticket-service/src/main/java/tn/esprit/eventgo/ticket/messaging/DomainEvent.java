@@ -1,4 +1,4 @@
-package tn.esprit.eventgo.ticket;
+package tn.esprit.eventgo.ticket.messaging;
 
 import java.time.Instant;
 import java.util.Map;
