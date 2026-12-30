@@ -1,7 +1,9 @@
 package tn.esprit.eventgo.notification.event;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.support.AmqpHeaders;
+import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import tn.esprit.eventgo.notification.delivery.NotificationService;
 import tools.jackson.core.JacksonException;
@@ -13,10 +15,15 @@ public class EventListener {
 
     private final JsonMapper json;
     private final NotificationService notifications;
+    private final DeadLetterPublisher deadLetters;
 
-    @KafkaListener(topics = "#{'${eventgo.notification.topics}'.split(',')}")
-    public void onEvent(String message) {
-        notifications.accept(read(message));
+    @RabbitListener(queues = "#{rabbitConfig.queueNames()}")
+    public void onEvent(String message, @Header(AmqpHeaders.RECEIVED_EXCHANGE) String topic) {
+        try {
+            notifications.accept(read(message));
+        } catch (InvalidEventException e) {
+            deadLetters.setAside(topic, message, e.getMessage());
+        }
     }
 
     private DomainEvent read(String message) {

@@ -25,7 +25,7 @@ public class Customer {
     private Preferences preferences;
     private CustomerStatus status;
     private Instant createdAt;
-    /** Faux tant que Kafka n'a pas accepté l'événement de bienvenue. */
+    /** Faux tant que RabbitMQ n'a pas accepté l'événement de bienvenue. */
     @JsonIgnore
     private boolean welcomed;
 }

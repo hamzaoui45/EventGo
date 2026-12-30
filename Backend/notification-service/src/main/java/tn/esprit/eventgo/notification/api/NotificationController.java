@@ -54,7 +54,7 @@ public class NotificationController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    /** Envoie un email de bienvenue, sans passer par Kafka. */
+    /** Envoie un email de bienvenue, sans passer par RabbitMQ. */
     @PostMapping("/test")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Map<String, String> test(@Valid @RequestBody TestRequest request) {

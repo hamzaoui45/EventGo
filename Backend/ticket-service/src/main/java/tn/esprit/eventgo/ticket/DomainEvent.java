@@ -3,7 +3,7 @@ package tn.esprit.eventgo.ticket;
 import java.time.Instant;
 import java.util.Map;
 
-/** Format commun de tous les événements Kafka d'EventGo. */
+/** Format commun de tous les événements RabbitMQ d'EventGo. */
 public record DomainEvent(
         String eventId,
         String type,

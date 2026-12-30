@@ -30,8 +30,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Kafka est remplacé ici ; l'échange réel est couvert par ticket-service et le test complet. */
-@SpringBootTest(properties = {"spring.kafka.admin.auto-create=false", "eventgo.expiry-check-interval=1h"})
+/** RabbitMQ est remplacé ici ; l'échange réel est couvert par ticket-service et le test complet. */
+@SpringBootTest(properties = "eventgo.expiry-check-interval=1h")
 @AutoConfigureMockMvc
 @Testcontainers
 class PaymentTests {
@@ -66,7 +66,7 @@ class PaymentTests {
     }
 
     @Test
-    void kafkaDownLeavesThePaymentUnchanged() throws Exception {
+    void rabbitDownLeavesThePaymentUnchanged() throws Exception {
         String id = service.start(request("r-3")).getId();
         doThrow(new EventPublisher.PublishException(null)).when(publisher).publish(any(), any());
 

@@ -6,13 +6,17 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Étapes 6 et 7 : le résultat du paiement confirme ou annule la réservation. */
+/**
+ * Étapes 6 et 7 : le résultat du paiement confirme ou annule la réservation.
+ * Message invalide : journalisé et sauté.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -29,7 +33,7 @@ public class PaymentResultListener {
     private final EventClient events;
     private final EventPublisher publisher;
 
-    @KafkaListener(topics = "payment-events")
+    @RabbitListener(queues = RabbitConfig.PAYMENT_QUEUE)
     @Transactional
     public void onPayment(String message) {
         DomainEvent event = read(message);
@@ -37,7 +41,7 @@ public class PaymentResultListener {
             return;
         }
         if (event.data() == null || !(event.data().get("reservationId") instanceof String reservationId)) {
-            throw new IllegalArgumentException("reservationId manquant");
+            throw new AmqpRejectAndDontRequeueException("reservationId manquant");
         }
         var found = reservations.findForUpdate(reservationId);
         if (found.isEmpty() || found.get().getStatus() != ReservationStatus.PENDING) {
@@ -81,6 +85,6 @@ public class PaymentResultListener {
         } catch (JacksonException e) {
             log.warn("Message illisible sur payment-events : {}", e.getOriginalMessage());
         }
-        throw new IllegalArgumentException("Événement invalide");
+        throw new AmqpRejectAndDontRequeueException("Événement invalide");
     }
 }

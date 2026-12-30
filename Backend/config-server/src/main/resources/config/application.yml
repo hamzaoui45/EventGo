@@ -6,13 +6,16 @@ spring:
   mvc:
     problemdetails:
       enabled: true   # erreurs au format RFC 9457, avec un message lisible dans "detail"
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    producer:
-      properties:   # échouer vite si Kafka est arrêté
-        max.block.ms: 5000
-        request.timeout.ms: 5000
-        delivery.timeout.ms: 8000
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:eventgo}
+    password: ${RABBITMQ_PASSWORD:eventgo_dev}
+    connection-timeout: 5s   # échouer vite si RabbitMQ est arrêté
+    publisher-confirm-type: correlated   # EventPublisher attend la confirmation de RabbitMQ
+    publisher-returns: true              # et refuse un message qu'aucune file ne reçoit
+    template:
+      mandatory: true
   security:
     oauth2:
       resourceserver:

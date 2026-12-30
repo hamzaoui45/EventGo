@@ -33,6 +33,7 @@ Le premier lancement télécharge tout et prend plusieurs minutes. Ensuite, le s
 | admin | admin | valider un organisateur, bloquer un client, suivre les emails |
 
 - Emails envoyés : http://localhost:8025
+- Files de messages RabbitMQ : http://localhost:15672 (eventgo / eventgo_dev)
 - Annuaire des services : http://localhost:8761
 - Administration de Keycloak : http://localhost:9080 (admin / admin)
 
@@ -55,7 +56,7 @@ Après une modification : `docker compose up -d --build event-service`
 
 Sans Docker pour les services (Java 17 et Node 22.22 ou plus) :
 ```powershell
-docker compose up -d postgres mongodb kafka keycloak mailpit
+docker compose up -d postgres mongodb rabbitmq keycloak mailpit
 ```
 puis, un terminal par service, dans cet ordre : `config-server`, `eureka-server`, les six services, `api-gateway`
 ```powershell
