@@ -14,6 +14,8 @@
 | MongoDB | 27017 | une base pour customer, une pour notification |
 | RabbitMQ | 5672, administration 15672 | événements asynchrones |
 | Mailpit | 8025 | fausse boîte mail |
+| Prometheus | aucun | collecte les mesures de RabbitMQ |
+| Grafana | 3001 | tableau de bord du trafic RabbitMQ |
 
 ## Parcours de réservation
 
@@ -46,6 +48,9 @@ Chaque service vérifie lui-même le token et les droits, en plus de la gateway.
 | `reservation-events` | `ReservationConfirmed` | ticket-service | notification-service |
 | `customer-events` | `WelcomeCustomer` | customer-service | notification-service |
 | `organizer-events` | `OrganizerApproved` | organizer-service | notification-service |
+
+Chaque appel REST des six services (`/api/**`) envoie aussi un message dans la file `rest-events` : service, méthode, adresse, statut et durée.
+Aucun service ne la lit : elle sert à voir le trafic dans RabbitMQ. Elle garde les 1000 derniers appels, pendant un jour. RabbitMQ arrêté ne bloque pas l'API.
 
 Chaque lecteur a sa propre file, `<service>.<exchange>` : par exemple `ticket-service.payment-events`.
 Le service qui publie déclare aussi ces files : aucun événement n'est perdu si un lecteur n'a encore jamais démarré.

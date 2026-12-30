@@ -153,6 +153,30 @@ services:
       timeout: 3s
       retries: 60
 
+  # ---------- Suivi ----------
+  prometheus:   # collecte les mesures de RabbitMQ pour Grafana
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=3d"]
+    volumes:
+      - ./Infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:   # http://localhost:3001 (eventgo / eventgo_dev)
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    ports: ["3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: eventgo
+      GF_SECURITY_ADMIN_PASSWORD: eventgo_dev
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/rabbitmq.json
+    volumes:
+      - ./Infra/monitoring/datasource.yml:/etc/grafana/provisioning/datasources/eventgo.yml:ro
+      - ./Infra/monitoring/dashboards.yml:/etc/grafana/provisioning/dashboards/eventgo.yml:ro
+      - ./Infra/monitoring/dashboards:/etc/grafana/dashboards:ro
+    depends_on: [prometheus]
+
   mailpit:   # fausse boîte mail : http://localhost:8025
     image: axllent/mailpit:latest
     restart: unless-stopped
@@ -162,3 +186,4 @@ volumes:
   postgres_data:
   mongo_data:
   rabbitmq_data:
+  prometheus_data:

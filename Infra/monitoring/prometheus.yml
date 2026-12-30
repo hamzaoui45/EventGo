@@ -1,0 +1,16 @@
+# Lit les mesures de RabbitMQ toutes les 5 secondes
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  - job_name: rabbitmq-files   # détail par file et par exchange
+    metrics_path: /metrics/detailed
+    params:
+      vhost: ["/"]
+      family: [queue_coarse_metrics, queue_consumer_count, queue_delivery_metrics, exchange_metrics]
+    static_configs:
+      - targets: ["rabbitmq:15692"]

@@ -2,8 +2,14 @@ package tn.esprit.eventgo.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -21,6 +27,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.AmqpConnectException;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -48,12 +56,29 @@ class EventBookingTests {
     @Autowired SeatHoldRepository holds;
     @Autowired MockMvc mvc;
     @MockitoBean OrganizerClient organizers;
+    @MockitoBean RabbitTemplate rabbit;
 
     @BeforeEach
     void clean() {
         holds.deleteAll();
         events.deleteAll();
         when(organizers.me()).thenReturn(new OrganizerClient.OrganizerView(1L, "Sami Prod", "APPROVED"));
+    }
+
+    @Test
+    void everyRestCallIsSentToRabbitEvenRefusedOnes() throws Exception {
+        mvc.perform(get("/api/events")).andExpect(status().isOk());
+        mvc.perform(get("/api/events/mine")).andExpect(status().isUnauthorized());
+        verify(rabbit, timeout(5000)).convertAndSend(eq("rest-events"), eq("event-service.get.200"), contains("/api/events"));
+        verify(rabbit, timeout(5000)).convertAndSend(eq("rest-events"), eq("event-service.get.401"), contains("/api/events/mine"));
+    }
+
+    @Test
+    void rabbitDownDoesNotBreakTheApi() throws Exception {
+        doThrow(new AmqpConnectException(new IllegalStateException("arrêté")))
+                .when(rabbit).convertAndSend(anyString(), anyString(), any(Object.class));
+        mvc.perform(get("/api/events")).andExpect(status().isOk());
+        mvc.perform(get("/api/events")).andExpect(status().isOk());
     }
 
     @Test

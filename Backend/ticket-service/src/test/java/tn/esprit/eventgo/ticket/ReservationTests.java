@@ -193,6 +193,16 @@ class ReservationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].eventId").value(1));
     }
 
+    @Test
+    void restCallsAreKeptInTheRestEventsQueue() throws Exception {
+        mvc.perform(get("/api/reservations/inconnue").with(jwt().jwt(j -> j.subject("42")))).andExpect(status().isNotFound());
+        await().atMost(Duration.ofSeconds(10)).until(() -> {
+            Object message = rabbit.receiveAndConvert("rest-events");
+            return message != null && message.toString().contains("/api/reservations/inconnue")
+                    && message.toString().contains("404");
+        });
+    }
+
     private void otherServicesAreUpAgain() {
         org.mockito.Mockito.doReturn(new PaymentClient.PaymentView("p-1")).when(payments).start(any());
     }

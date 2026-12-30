@@ -33,7 +33,8 @@ Le premier lancement télécharge tout et prend plusieurs minutes. Ensuite, le s
 | admin | admin | valider un organisateur, bloquer un client, suivre les emails |
 
 - Emails envoyés : http://localhost:8025
-- Files de messages RabbitMQ : http://localhost:15672 (eventgo / eventgo_dev)
+- Files de messages RabbitMQ : http://localhost:15672 (eventgo / eventgo_dev) ; la file `rest-events` montre chaque appel REST
+- Tableau de bord Grafana du trafic RabbitMQ : http://localhost:3001 (eventgo / eventgo_dev)
 - Annuaire des services : http://localhost:8761
 - Administration de Keycloak : http://localhost:9080 (admin / admin)
 
