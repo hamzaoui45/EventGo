@@ -12,12 +12,9 @@ import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetup;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -34,13 +31,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
 import tn.esprit.eventgo.notification.delivery.DeliveryStatus;
 import tn.esprit.eventgo.notification.delivery.Notification;
 import tn.esprit.eventgo.notification.delivery.NotificationRepository;
 
-/** Vrais Kafka et MongoDB (Docker), faux serveur mail que l'on peut couper. */
+/** Vrais RabbitMQ et MongoDB (Docker), faux serveur mail que l'on peut couper. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -48,7 +45,7 @@ class BookingNotificationTests {
 
     @Container
     @ServiceConnection
-    static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.1.1");
+    static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.3-management-alpine");
 
     @Container
     @ServiceConnection
@@ -65,7 +62,7 @@ class BookingNotificationTests {
         r.add("eventgo.notification.max-attempts", () -> 3);
     }
 
-    @Autowired KafkaTemplate<String, String> kafka;
+    @Autowired RabbitTemplate rabbit;
     @Autowired NotificationRepository notifications;
     @Autowired MockMvc mvc;
 
@@ -82,7 +79,7 @@ class BookingNotificationTests {
 
     @Test
     void confirmedReservationSendsTheTicketByEmail() throws Exception {
-        kafka.send("reservation-events", reservationConfirmed("e-1"));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-1"));
 
         waitForMails(1);
         var mail = MAIL.getReceivedMessages()[0];
@@ -94,9 +91,9 @@ class BookingNotificationTests {
 
     @Test
     void sameEventTwiceSendsOneEmail() {
-        kafka.send("reservation-events", reservationConfirmed("e-2"));
-        kafka.send("reservation-events", reservationConfirmed("e-2"));
-        kafka.send("reservation-events", reservationConfirmed("e-3"));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-2"));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-2"));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-3"));
 
         waitForMails(2);
         assertThat(notifications.findAll()).extracting(Notification::getEventId)
@@ -106,7 +103,7 @@ class BookingNotificationTests {
     @Test
     void mailServerDownThenBackStillDelivers() throws Exception {
         MAIL.stop();
-        kafka.send("reservation-events", reservationConfirmed("e-4"));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-4"));
         Notification failed = waitForStatus(DeliveryStatus.FAILED);
         assertThat(failed.getAttempts()).isEqualTo(3);
         assertThat(failed.getLastError()).isNotBlank();
@@ -122,19 +119,19 @@ class BookingNotificationTests {
     @Test
     void invalidEventIsSetAsideWithoutBlockingTheNext() {
         String broken = "{pas du json " + UUID.randomUUID();
-        kafka.send("reservation-events", broken);
-        kafka.send("reservation-events", reservationConfirmed("e-5").replace("\"ticketCode\"", "\"autre\""));
-        kafka.send("reservation-events", reservationConfirmed("e-6"));
+        rabbit.convertAndSend("reservation-events", "", broken);
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-5").replace("\"ticketCode\"", "\"autre\""));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-6"));
 
         waitForMails(1);
         assertThat(notifications.findAll()).extracting(Notification::getEventId).containsExactly("e-6");
-        assertThat(deadLetters("reservation-events-dlt")).hasSize(2).contains(broken);
+        assertThat(deadLetters("reservation-events-dlq")).hasSize(2).contains(broken);
     }
 
     @Test
     void eventTypeWithoutTemplateIsIgnored() {
-        kafka.send("reservation-events", reservationConfirmed("e-7").replace("ReservationConfirmed", "ReservationViewed"));
-        kafka.send("reservation-events", reservationConfirmed("e-8"));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-7").replace("ReservationConfirmed", "ReservationViewed"));
+        rabbit.convertAndSend("reservation-events", "", reservationConfirmed("e-8"));
 
         waitForMails(1);
         assertThat(notifications.findAll()).extracting(Notification::getEventId).containsExactly("e-8");
@@ -185,19 +182,14 @@ class BookingNotificationTests {
                 .filter(n -> n.getStatus() == status).findFirst().orElse(null), n -> n != null);
     }
 
-    private static List<String> deadLetters(String topic) {
-        try (var consumer = new KafkaConsumer<String, String>(Map.of(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),
-                ConsumerConfig.GROUP_ID_CONFIG, UUID.randomUUID().toString(),
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest"),
-                new StringDeserializer(), new StringDeserializer())) {
-            consumer.subscribe(List.of(topic));
-            var found = new java.util.ArrayList<String>();
-            await().atMost(Duration.ofSeconds(15)).until(() -> {
-                consumer.poll(Duration.ofMillis(200)).forEach(r -> found.add(r.value()));
-                return found.size() >= 2;
-            });
-            return found;
-        }
+    private List<String> deadLetters(String queue) {
+        var found = new ArrayList<String>();
+        await().atMost(Duration.ofSeconds(15)).until(() -> {
+            for (Object m = rabbit.receiveAndConvert(queue); m != null; m = rabbit.receiveAndConvert(queue)) {
+                found.add((String) m);
+            }
+            return found.size() >= 2;
+        });
+        return found;
     }
 }

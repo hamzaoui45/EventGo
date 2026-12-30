@@ -30,8 +30,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.amqp.rabbit.annotation.Exchange;
+import org.springframework.amqp.rabbit.annotation.Queue;
+import org.springframework.amqp.rabbit.annotation.QueueBinding;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,9 +42,9 @@ import org.springframework.web.server.ResponseStatusException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-/** Vrai Kafka (Docker) ; event-service et payment-service sont remplacés. */
+/** Vrai RabbitMQ (Docker) ; event-service et payment-service sont remplacés. */
 @SpringBootTest(properties = "eventgo.payment-retry-interval=300ms")
 @AutoConfigureMockMvc
 @Testcontainers
@@ -49,7 +52,7 @@ class ReservationTests {
 
     @Container
     @ServiceConnection
-    static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.1.1");
+    static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.3-management-alpine");
 
     @Container
     @ServiceConnection
@@ -59,7 +62,8 @@ class ReservationTests {
 
     @TestConfiguration
     static class Spy {
-        @KafkaListener(topics = "reservation-events", groupId = "spy")
+        @RabbitListener(bindings = @QueueBinding(value = @Queue,
+                exchange = @Exchange(name = "reservation-events", type = "fanout")))
         void on(String message) {
             PUBLISHED.add(message);
         }
@@ -68,7 +72,7 @@ class ReservationTests {
     @Autowired ReservationService service;
     @Autowired ReservationRepository reservations;
     @Autowired TicketRepository tickets;
-    @Autowired KafkaTemplate<String, String> kafka;
+    @Autowired RabbitTemplate rabbit;
     @MockitoBean EventClient events;
     @MockitoBean PaymentClient payments;
     @MockitoBean CustomerClient customers;
@@ -139,7 +143,7 @@ class ReservationTests {
     @Test
     void unreadableMessageDoesNotBlockTheNext() {
         Reservation r = service.reserve(request(), "42");
-        kafka.send("payment-events", "{cassé");
+        rabbit.convertAndSend("payment-events", "", "{cassé");
         paymentResult("PaymentSucceeded", r.getId());
         waitForStatus(r.getId(), ReservationStatus.CONFIRMED);
     }
@@ -185,7 +189,7 @@ class ReservationTests {
     }
 
     private void paymentResult(String type, String reservationId) {
-        kafka.send("payment-events", reservationId, """
+        rabbit.convertAndSend("payment-events", type, """
                 {"eventId":"%s-%s","type":"%s","correlationId":"%s","data":{"reservationId":"%s"}}
                 """.formatted(type, reservationId, type, reservationId, reservationId));
     }

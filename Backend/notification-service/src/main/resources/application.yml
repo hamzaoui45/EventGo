@@ -8,12 +8,6 @@ spring:
   data:
     mongodb:
       auto-index-creation: true   # crée l'index unique qui bloque les doublons
-  kafka:
-    consumer:
-      group-id: notification-service
-      auto-offset-reset: earliest
-    listener:
-      ack-mode: record
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}

@@ -47,7 +47,7 @@ public class PaymentController {
     }
 
     @ExceptionHandler(EventPublisher.PublishException.class)
-    public ProblemDetail kafkaDown() {
+    public ProblemDetail rabbitDown() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Résultat non enregistré, réessayez dans un instant");
     }
