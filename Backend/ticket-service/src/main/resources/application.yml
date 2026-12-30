@@ -1,30 +1,31 @@
 spring:
   application:
     name: ticket-service
+  config:
+    import: ${CONFIG_IMPORT:configserver:http://localhost:8888}   # réglages communs : Backend/config-server
   datasource:
-    url: jdbc:h2:mem:ticketdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  h2:
-    console:
-      enabled: true
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/ticket_db}
+    username: ${DB_USER:ticket_user}
+    password: ${DB_PASSWORD:ticket_dev}
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.H2Dialect
+    open-in-view: false
+  security:
+    oauth2:
+      client:
+        registration:
+          eventgo:   # compte technique, pour les appels sans utilisateur
+            client-id: ticket-service
+            client-secret: ${CLIENT_SECRET:ticket-service-dev}
+            authorization-grant-type: client_credentials
+        provider:
+          eventgo:
+            token-uri: ${eventgo.keycloak-url}/protocol/openid-connect/token
 
 server:
   port: 8082
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-
-# Cible Validation: PostgreSQL dédié (aucune base partagée)
-# spring.datasource.url=jdbc:postgresql://localhost:5432/ticket_db
+eventgo:
+  ticket-secret: ${TICKET_SECRET:dev-seulement-a-changer}   # signe les codes des billets
+  payment-retry-interval: 10s   # relance les réservations créées pendant une panne de payment-service
